@@ -59,6 +59,15 @@ std::vector<glim::PreprocessedFrame::Ptr> AsyncDynamicObjectRejection::get_dynam
     return dynamic_frame_queue.get_all_and_clear();
 }
 
+std::vector<glim::PreprocessedFrame::Ptr> AsyncDynamicObjectRejection::get_delayed_map_results() {
+    return delayed_map_queue.get_all_and_clear();
+}
+
+bool AsyncDynamicObjectRejection::delayed_map_enabled() const {
+    const auto& p = dynamic_rejection_->params();
+    return p.fut_delay > 0 && p.fut_map_delayed && !p.fut_output_delayed;
+}
+
 std::vector<WallFilterResult> AsyncDynamicObjectRejection::get_wall_results() {
     return wall_result_queue.get_all_and_clear();
 }
@@ -134,6 +143,23 @@ void AsyncDynamicObjectRejection::run() {
             // Rejection ran on its own sample of the raw scan: copy the labels onto the odometry frame.
             if (dynamic_rejection_->params().rej_input_points > 0 && work != frame)
                 DynamicObjectRejectionCPU::transfer_labels(frame, dr, dynamic_rejection_->params());
+            // Delayed decision on the sample: its labels go onto the odometry frame of that scan as well.
+            if (dynamic_rejection_->params().fut_delay > 0) {
+                recent_frames_.push_back(frame);
+                while (static_cast<int>(recent_frames_.size()) > dynamic_rejection_->params().fut_delay + 1) recent_frames_.pop_front();
+                if (dr.has_delayed && dynamic_rejection_->params().rej_input_points > 0 && work != frame) {
+                    PreprocessedFrame::Ptr full;
+                    for (const auto& f : recent_frames_) if (f && std::abs(f->stamp - dr.delayed_stamp) < 1e-6) full = f;
+                    if (full) {
+                        DynamicRejectionResult d;
+                        d.static_frame = dr.delayed_static_frame; d.dynamic_frame = dr.delayed_dynamic_frame;
+                        DynamicObjectRejectionCPU::transfer_labels(full, d, dynamic_rejection_->params());
+                        dr.delayed_static_frame = d.static_frame; dr.delayed_dynamic_frame = d.dynamic_frame;
+                    } else {
+                        dr.has_delayed = false;
+                    }
+                }
+            }
 
             // Feed propagate_to_clusters() results back to the tracker so the
             // hysteresis counter (dynamic_frames) reflects confirmed dynamic detections.
@@ -175,6 +201,8 @@ void AsyncDynamicObjectRejection::run() {
             if (!use_delayed) {
                 emit_static(dr.static_frame);
                 if (dr.dynamic_frame) dynamic_frame_queue.push_back(dr.dynamic_frame);
+                // Split mode: the refined frame of fut_delay scans ago goes to the mapping only.
+                if (dr.has_delayed && dr.delayed_static_frame && delayed_map_enabled()) delayed_map_queue.push_back(dr.delayed_static_frame);
             } else if (dr.has_delayed) {
                 // Look-ahead mode: frames leave fut_delay frames late, refined with the following scans.
                 if (dr.delayed_static_frame) emit_static(dr.delayed_static_frame);

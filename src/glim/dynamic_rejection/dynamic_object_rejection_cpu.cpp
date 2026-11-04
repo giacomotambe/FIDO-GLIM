@@ -88,7 +88,13 @@ DynamicObjectRejectionParamsCPU::DynamicObjectRejectionParamsCPU() {
     hybrid_max_points              = config.param<int>   (k, "hybrid_max_points",              8000);
     ground_band_m                  = config.param<double>(k, "ground_band_m",                  0.25);
     ground_cell_m                  = config.param<double>(k, "ground_cell_m",                  2.0);
+    ground_max_above_floor         = config.param<double>(k, "ground_max_above_floor",         0.0);
     min_obj_height                 = config.param<double>(k, "min_obj_height",                 0.5);
+    {
+        Config cx(GlobalConfig::get_config_path("config_dynamic_cluster_extractor"));
+        thin_eps_range_k  = cx.param<double>("dynamic_cluster_extractor", "eps_range_k",       0.0);
+        thin_box_ring_gap = cx.param<double>("dynamic_cluster_extractor", "thin_box_ring_gap", 0.0);
+    }
     max_obj_bottom_hag             = config.param<double>(k, "max_obj_bottom_hag",             0.0);
     max_obj_top_hag                = config.param<double>(k, "max_obj_top_hag",                0.0);
     locked_shape_check             = config.param<bool>  (k, "locked_shape_check",             false);
@@ -98,6 +104,9 @@ DynamicObjectRejectionParamsCPU::DynamicObjectRejectionParamsCPU() {
     min_obj_speed                  = config.param<double>(k, "min_obj_speed",                  0.3);
     frame_max_dynamic_frac         = config.param<double>(k, "frame_max_dynamic_frac",         0.10);
     inflated_requires_evidence     = config.param<bool>  (k, "inflated_requires_evidence",     true);
+    dyn_box_margin                 = config.param<double>(k, "dyn_box_margin",                 0.0);
+    dyn_box_structure              = config.param<bool>  (k, "dyn_box_structure",              false);
+    speed_confirm                  = config.param<double>(k, "speed_confirm",                  0.0);
     fast_confirm_ratio_factor      = config.param<double>(k, "fast_confirm_ratio_factor",      2.0);
     fast_confirm_min_vis           = config.param<double>(k, "fast_confirm_min_vis",           0.2);
     moving_vis_alt                 = config.param<double>(k, "moving_vis_alt",                 0.3);
@@ -115,10 +124,15 @@ DynamicObjectRejectionParamsCPU::DynamicObjectRejectionParamsCPU() {
     view_change_k                  = config.param<double>(k, "view_change_k",                  0.0);
     min_obj_vis_max_range          = config.param<double>(k, "min_obj_vis_max_range",          1e9);
     fut_output_delayed             = config.param<bool>  (k, "fut_output_delayed",             false);
+    fut_map_delayed                = config.param<bool>  (k, "fut_map_delayed",                false);
     fut_min_age                    = config.param<int>   (k, "fut_min_age",                    4);
     fut_age_step                   = config.param<int>   (k, "fut_age_step",                   3);
     fut_ratio                      = config.param<double>(k, "fut_ratio",                      0.6);
     fut_max_range                  = config.param<double>(k, "fut_max_range",                  22.0);
+    track_fill_mode                = config.param<int>   (k, "track_fill_mode",                0);
+    track_fill_back                = config.param<int>   (k, "track_fill_back",                10);
+    track_fill_min                 = config.param<int>   (k, "track_fill_min",                 1);
+    track_fill_margin              = config.param<double>(k, "track_fill_margin",              -1.0);
     vac_enable                     = config.param<bool>  (k, "vac_enable",                     false);
     vac_gap_frames                 = config.param<int>   (k, "vac_gap_frames",                 8);
     vac_min_disp                   = config.param<double>(k, "vac_min_disp",                   0.6);
@@ -388,7 +402,23 @@ DynamicRejectionResult DynamicObjectRejectionCPU::reject(
 
     if (params_.fut_delay > 0) {
         Pending p; p.static_frame = result.static_frame; p.dynamic_frame = result.dynamic_frame;
-        p.stamp = source_frame ? source_frame->stamp : 0.0; p.pose = cur_pose;
+        p.stamp = source_frame ? source_frame->stamp : 0.0; p.pose = cur_pose; p.frame = delay_frame_;
+        if (params_.track_fill_mode > 0) {
+            for (const auto& b : cluster_bboxes)
+                if (b.get_track_id() >= 0 && b.is_dynamic_bbox()) {
+                    // world-frame axis-aligned box enclosing the rotated sensor-frame box
+                    const Eigen::Matrix3d R = cur_pose.linear();
+                    const Eigen::Vector3d half = R.cwiseAbs() * (0.5 * b.get_size());
+                    track_dyn_frames_[b.get_track_id()].push_back({delay_frame_, cur_pose * b.get_center(), half});
+                }
+            const int oldest = delay_frame_ - params_.track_fill_back - params_.fut_delay - 1;
+            for (auto it = track_dyn_frames_.begin(); it != track_dyn_frames_.end();) {
+                auto& f = it->second;
+                f.erase(f.begin(), std::find_if(f.begin(), f.end(), [&](const TrackDyn& d) { return d.frame >= oldest; }));
+                it = f.empty() ? track_dyn_frames_.erase(it) : std::next(it);
+            }
+        }
+        ++delay_frame_;
         collect_delay_candidates(*wf_result.voxelmap, cluster_bboxes, p);
         pending_.push_back(std::move(p));
         if (static_cast<int>(pending_.size()) > params_.fut_delay) finalize_delayed(result);
@@ -746,12 +776,25 @@ void DynamicObjectRejectionCPU::compute_ground_heights(const gtsam_points::Dynam
         if (it == zmin.end()) zmin.emplace(key(cell[j].first, cell[j].second), static_cast<float>(m.z()));
         else it->second = std::min(it->second, static_cast<float>(m.z()));
     }
+    float g_cap = std::numeric_limits<float>::infinity();
+    if (params_.ground_max_above_floor > 0.0) {
+        std::vector<float> gz;
+        for (int j = 0; j < nvox; ++j) {
+            const auto& v = voxelmap.lookup_voxel(j);
+            if (v.is_ground && v.mean.head<2>().squaredNorm() < 400.0) gz.push_back(static_cast<float>(v.mean.z()));
+        }
+        if (gz.size() >= 20) {
+            std::nth_element(gz.begin(), gz.begin() + gz.size() / 2, gz.end());
+            g_cap = gz[gz.size() / 2] + static_cast<float>(params_.ground_max_above_floor);
+        }
+    }
     for (int j = 0; j < nvox; ++j) {
         float g = std::numeric_limits<float>::infinity();
         for (int dx = -1; dx <= 1; ++dx) for (int dy = -1; dy <= 1; ++dy) {
             auto it = zmin.find(key(cell[j].first + dx, cell[j].second + dy));
             if (it != zmin.end()) g = std::min(g, it->second);
         }
+        g = std::min(g, g_cap);
         hag_[j] = static_cast<float>(voxelmap.lookup_voxel(j).mean.z()) - g;
     }
 }
@@ -1403,8 +1446,14 @@ void DynamicObjectRejectionCPU::propagate_to_clusters(
     // Object shape: tall enough, standing on the ground and not reaching too high. A cluster floating
     // above the ground (canopy, sign, upper part of a facade) or reaching too high is not an object
     // moving on the ground.
+    // Tall enough, unless the rings are so far apart there that the object is seen by one or two of them.
+    const auto tall_enough = [&](int c) {
+        const auto& b = cluster_bboxes[c];
+        return b.get_size().z() >= params_.min_obj_height ||
+               (params_.thin_box_ring_gap > 0.0 && params_.thin_eps_range_k * b.get_center().head<2>().norm() >= params_.thin_box_ring_gap);
+    };
     const auto object_shape_ok = [&](int c) {
-        if (cluster_bboxes[c].get_size().z() < params_.min_obj_height) return false;
+        if (!tall_enough(c)) return false;
         if ((params_.max_obj_bottom_hag > 0.0 || params_.max_obj_top_hag > 0.0) && !hag_.empty() && !members.empty()) {
             float lo = std::numeric_limits<float>::infinity(), hi = -lo;
             for (int j : members[c]) { lo = std::min(lo, hag_[j]); hi = std::max(hi, hag_[j]); }
@@ -1424,7 +1473,7 @@ void DynamicObjectRejectionCPU::propagate_to_clusters(
         {
             const double vm = vis_sum[c] / total_count[c];
             const double sp = std::max(cluster_bboxes[c].get_speed_xy(), cluster_bboxes[c].get_window_speed());
-            const bool tall_c = cluster_bboxes[c].get_size().z() >= params_.min_obj_height;
+            const bool tall_c = tall_enough(c);
             const bool large_c = std::max(cluster_bboxes[c].get_size().x(), cluster_bboxes[c].get_size().y()) > params_.large_box_len;
             bool strong_c = !large_c || (ratio > params_.large_box_ratio && vm >= params_.large_box_vis);
             if (params_.icp_enable && large_c && icp_state[c] >= 0) strong_c = icp_state[c] == 1;
@@ -1474,6 +1523,10 @@ void DynamicObjectRejectionCPU::propagate_to_clusters(
         const bool large  = std::max(cluster_bboxes[c].get_size().x(), cluster_bboxes[c].get_size().y()) > params_.large_box_len;
         bool is_dyn = large ? (ratio > params_.large_box_ratio && vis_mean >= params_.large_box_vis && tall)
                             : (ratio > eff_prop_threshold && tall && moving && seen_free);
+        // Coherent fast track: far sparse objects have no voxel overlap between scans, so no moved voxels.
+        if (params_.speed_confirm > 0.0 && tall && seen_free &&
+            std::min(cluster_bboxes[c].get_speed_xy(), cluster_bboxes[c].get_window_speed()) >= params_.speed_confirm)
+            is_dyn = true;
         // ICP verdict overrides the voxel ratio for vehicle-sized clusters (when available).
         if (params_.icp_enable && large && icp_state[c] >= 0) is_dyn = icp_state[c] == 1 && tall;
         // Vacated-space evidence confirms the cluster on its own.
@@ -1519,6 +1572,19 @@ void DynamicObjectRejectionCPU::propagate_to_clusters(
         }
     }
 
+    // Confirmed-dynamic boxes for the fixed margin (dyn_box_margin).
+    std::vector<int> margin_boxes;
+    if (params_.dyn_box_margin > 0.0 || params_.dyn_box_structure)
+        for (int c = 0; c < n_clusters; ++c) if (was_dynamic[c]) margin_boxes.push_back(c);
+    const auto in_dyn_margin = [&](const Eigen::Vector4d& m, double margin) {
+        for (int c : margin_boxes) {
+            const auto& b = cluster_bboxes[c];
+            const Eigen::Vector3d d = (m.head<3>() - b.get_center()).cwiseAbs(), hs = 0.5 * b.get_size();
+            if ((d.array() <= hs.array() + margin).all()) return true;
+        }
+        return false;
+    };
+
     // Final voxel assignment.
     const auto assign = [&](bool strict) {
         parallel_for_voxels(nvox, params_.num_threads, [&](int j) {
@@ -1539,7 +1605,11 @@ void DynamicObjectRejectionCPU::propagate_to_clusters(
                         d.z() <= hs.z() && d.z() >= -hs.z() - params_.ground_band_m) { v.is_dynamic = true; return; }
                 }
             }
-            // Structural voxels are never removed (ground under a person must stay in the map).
+            // Structural voxels are never removed (ground under a person must stay in the map), except wall / outlier
+            // voxels inside a confirmed-dynamic bbox with dyn_box_structure (the side of a vehicle).
+            if (params_.dyn_box_structure && (v.is_wall || v.is_outlier) && !v.is_ground && !near_ground && in_dyn_margin(v.mean, params_.dyn_box_margin)) {
+                v.is_dynamic = true; return;
+            }
             if (v.is_wall || v.is_ground || v.is_outlier) { v.is_dynamic = false; return; }
 
             bool in_any_base = false, in_dyn_base = false, in_dyn_inflated = false;
@@ -1550,6 +1620,7 @@ void DynamicObjectRejectionCPU::propagate_to_clusters(
             }
             if (in_dyn_base) { v.is_dynamic = true; return; }
             if (!motion_core_.empty() && motion_core_[j] && !near_ground) { v.is_dynamic = true; return; }
+            if (params_.dyn_box_margin > 0.0 && !near_ground && in_dyn_margin(v.mean, params_.dyn_box_margin)) { v.is_dynamic = true; return; }
             if (strict || near_ground) { v.is_dynamic = false; return; }   // anomalous frame / ground band: confirmed objects only
             const bool need = params_.inflated_requires_evidence;
             if (in_dyn_inflated) { v.is_dynamic = !need || own; return; }
@@ -1622,8 +1693,12 @@ void DynamicObjectRejectionCPU::collect_delay_candidates(const gtsam_points::Dyn
     std::vector<int> slot(nc, -1);
     for (int c = 0; c < nc; ++c) {
         const auto& b = cluster_bboxes[c];
-        if (b.get_size().z() < params_.min_obj_height || b.get_center().head<2>().squaredNorm() > r2) continue;
+        if (b.get_size().z() < params_.min_obj_height) continue;
+        const bool vis = b.get_center().head<2>().squaredNorm() <= r2;
+        const bool trk = params_.track_fill_mode > 0 && b.get_track_id() >= 0 && !b.is_dynamic_bbox();
+        if (!vis && !trk) continue;
         slot[c] = static_cast<int>(p.boxes.size()); p.boxes.emplace_back();
+        p.box_track.push_back(b.get_track_id()); p.box_vis.push_back(vis);
     }
     for (int j = 0; j < nvox && j < static_cast<int>(voxel_bboxes_.size()); ++j) {
         const auto& v = voxelmap.lookup_voxel(j);
@@ -1660,8 +1735,39 @@ void DynamicObjectRejectionCPU::finalize_delayed(DynamicRejectionResult& result)
         uint32_t a, b, c; std::memcpy(&a, &x, 4); std::memcpy(&b, &y, 4); std::memcpy(&c, &z, 4);
         return (static_cast<uint64_t>(a) * 0x9E3779B97F4A7C15ull) ^ (static_cast<uint64_t>(b) << 21) ^ static_cast<uint64_t>(c) * 0xC2B2AE3D27D4EB4Full;
     };
-    for (const auto& box : p.boxes) {
-        if (box.size() < 3 || idx.empty()) continue;
+    for (size_t bi = 0; bi < p.boxes.size(); ++bi) {
+        const auto& box = p.boxes[bi];
+        if (box.size() < 3) continue;
+        // Track label: the box's track is dynamic in the scans around t (track_fill_mode)
+        if (params_.track_fill_mode > 0 && p.box_track[bi] >= 0) {
+            const auto it = track_dyn_frames_.find(p.box_track[bi]);
+            std::vector<const TrackDyn*> bef, aft;
+            if (it != track_dyn_frames_.end())
+                for (const auto& d : it->second) {
+                    if (d.frame < p.frame && d.frame >= p.frame - params_.track_fill_back) bef.push_back(&d);
+                    if (d.frame > p.frame && d.frame <= p.frame + D) aft.push_back(&d);
+                }
+            const int mode = params_.track_fill_mode, nmin = std::max(1, params_.track_fill_min);
+            const bool b_ok = static_cast<int>(bef.size()) >= nmin, a_ok = static_cast<int>(aft.size()) >= nmin;
+            if (mode == 1 ? (b_ok && a_ok) : mode == 2 ? a_ok : (b_ok || a_ok)) {
+                if (params_.track_fill_margin < 0.0) {
+                    for (const auto& q0 : box) move.insert(key(q0));
+                    continue;
+                } else {
+                    // only the points inside the track's dynamic boxes of the scans used
+                    std::vector<const TrackDyn*> use;
+                    if (mode != 2 && b_ok) use.insert(use.end(), bef.begin(), bef.end());
+                    if (a_ok) use.insert(use.end(), aft.begin(), aft.end());
+                    const double m = params_.track_fill_margin;
+                    for (const auto& q0 : box) {
+                        const Eigen::Vector3d w = p.pose * q0;
+                        for (const auto* d : use)
+                            if (((w - d->center).cwiseAbs().array() <= d->half.array() + m).all()) { move.insert(key(q0)); break; }
+                    }
+                }   // the rest of the box still goes through the look-ahead test below
+            }
+        }
+        if (!p.box_vis[bi] || idx.empty()) continue;
         int freep = 0;
         for (const auto& q0 : box) {
             int votes = 0, seen = 0;

@@ -22,6 +22,7 @@
 // Output: <out>/NNNNNN.pred = int32 n, then n x {int32 original_index, uint8 dynamic}: labels of the GLIM frame
 //         (the points sent to odometry). When the rejection runs on its own sample of the raw scan
 //         (rej_input_points > 0), <out>/rej/NNNNNN.pred holds the labels on those points, before the transfer.
+#include <deque>
 #include <algorithm>
 #include <array>
 #include <numeric>
@@ -170,6 +171,7 @@ int main(int argc, char** argv) {
   const char* stage_names[6] = {"preprocess", "rej_input", "wall_filter", "clustering", "reject", "transfer"};
   double stage_ms[6] = {0, 0, 0, 0, 0, 0};
   std::mt19937 rng(42);
+  std::deque<std::pair<int, std::unordered_map<Key, int, KeyHash>>> past_index;   // point indices of the last frames (delayed output)
   for (int i = start; i < end; i++) {
     char name[32];
     std::snprintf(name, sizeof(name), "%06d", i);
@@ -288,18 +290,19 @@ int main(int argc, char** argv) {
     sum_ms += ms;
 
     int unmatched = 0;
-    const auto write_pred = [&](const fs::path& path, const DynamicRejectionResult& res) {
+    const auto write_frames = [&](const fs::path& path, const PreprocessedFrame::Ptr& static_f, const PreprocessedFrame::Ptr& dynamic_f,
+                                  const std::unordered_map<Key, int, KeyHash>& idx_map) {
       std::vector<std::pair<int32_t, uint8_t>> out;
       const auto dump = [&](const PreprocessedFrame::Ptr& f, uint8_t label) {
         if (!f) return;
         for (const auto& p : f->points) {
-          auto it = index.find(make_key(p.x(), p.y(), p.z()));
-          if (it == index.end()) { unmatched++; continue; }
+          auto it = idx_map.find(make_key(p.x(), p.y(), p.z()));
+          if (it == idx_map.end()) { unmatched++; continue; }
           out.emplace_back(it->second, label);
         }
       };
-      dump(res.static_frame, 0);
-      dump(res.dynamic_frame, 1);
+      dump(static_f, 0);
+      dump(dynamic_f, 1);
       std::ofstream ofs(path, std::ios::binary);
       const int32_t cnt = static_cast<int32_t>(out.size());
       ofs.write(reinterpret_cast<const char*>(&cnt), 4);
@@ -309,8 +312,24 @@ int main(int argc, char** argv) {
       }
       return out.size();
     };
+    const auto write_pred = [&](const fs::path& path, const DynamicRejectionResult& res) {
+      return write_frames(path, res.static_frame, res.dynamic_frame, index);
+    };
     const size_t n_out = write_pred(fs::path(out_dir) / (std::string(name) + ".pred"), dr);
     if (own_input) write_pred(fs::path(out_dir) / "rej" / (std::string(name) + ".pred"), dr_rej);
+    // Delayed decision (fut_delay > 0): <out>/delayed/NNNNNN.pred = final labels of the rejection input of the frame
+    // received fut_delay calls ago, on that frame's points.
+    if (const int fd = rejection->params().fut_delay; fd > 0) {
+      past_index.emplace_back(i, index);
+      while (static_cast<int>(past_index.size()) > fd + 1) past_index.pop_front();
+      if (dr.has_delayed && static_cast<int>(past_index.size()) == fd + 1) {
+        char dname[32];
+        std::snprintf(dname, sizeof(dname), "%06d", past_index.front().first);
+        fs::create_directories(fs::path(out_dir) / "delayed");
+        write_frames(fs::path(out_dir) / "delayed" / (std::string(dname) + ".pred"), dr.delayed_static_frame, dr.delayed_dynamic_frame,
+                     past_index.front().second);
+      }
+    }
     if (diag && own_input) {
       // Per point of the rejection input: bit0 labelled dynamic, bit1 inside a cluster box,
       // bit2 inside a box judged dynamic in this frame (before the temporal confirmation);

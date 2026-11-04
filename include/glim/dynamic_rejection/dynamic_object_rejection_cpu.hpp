@@ -59,7 +59,12 @@ public:
     // Precision filters
     double ground_band_m;                 ///< Voxels lower than this above the local ground are never dynamic unless inside a confirmed-dynamic bbox tall >= min_obj_height.
     double ground_cell_m;                 ///< XY cell size for the local ground height estimate.
+    double ground_max_above_floor;        ///< The local ground is at most this high [m] above the floor (median height of the ground
+                                          ///< voxels within 20 m): far away the rings miss the ground and the lowest point of a cell is
+                                          ///< the object itself. 0 = off.
     double min_obj_height;                ///< A cluster can turn dynamic only if its bbox is at least this tall [m].
+    double thin_eps_range_k;              ///< eps_range_k and thin_box_ring_gap of the cluster extractor: where the rings are
+    double thin_box_ring_gap;             ///< that far apart min_obj_height does not apply (object seen by one or two rings).
     double max_obj_bottom_hag;            ///< A cluster whose lowest voxel is higher than this above the local ground cannot turn dynamic [m] (0 = off).
     double max_obj_top_hag;               ///< ... nor one whose highest voxel is higher than this [m] (0 = off).
     double locked_max_height;             ///< Locked-dynamic clusters with a box taller than this are not removed [m] (0 = off).
@@ -71,6 +76,12 @@ public:
     double min_obj_speed;                 ///< ... and its estimated world-frame speed is at least this [m/s] (0 = off).
     double frame_max_dynamic_frac;        ///< If more than this fraction of a frame is dynamic, keep only confirmed-dynamic bboxes (anomalous frame). >= 1 = off.
     bool   inflated_requires_evidence;
+    double speed_confirm;                 ///< A cluster tracked at >= this speed [m/s] (instantaneous and window speed), tall enough and
+                                          ///< seen free is dynamic without moved voxels (far, sparse objects: no voxel overlap). 0 = off.
+    bool   dyn_box_structure;             ///< Wall / outlier voxels inside a confirmed-dynamic bbox (+ dyn_box_margin) are dynamic too (the flat side
+                                          ///< of a vehicle is often taken for a wall). Ground voxels stay static.
+    double dyn_box_margin;                ///< Non-structural voxels within this margin [m] of a confirmed-dynamic bbox are dynamic:
+                                          ///< parts of the object left out of its cluster (fragments, sparse rings). 0 = off.
     // Recall recovery
     double fast_confirm_ratio_factor;     ///< Remove a cluster in the same frame (no hysteresis) if ratio > factor * threshold ...
     double fast_confirm_min_vis;          ///< ... and its mean free-space fraction >= this. (factor <= 0 = off)
@@ -96,6 +107,7 @@ public:
     double icp_min_inlier;                ///< Inlier fraction after alignment.
     int    icp_max_pts;
     bool   fut_output_delayed;            ///< Async module outputs the delayed (refined) frames: mapping gets them fut_delay frames late.
+    bool   fut_map_delayed;               ///< Odometry gets the immediate frames, the mapping the delayed ones (get_delayed_map_results()).
     double min_obj_vis;                   ///< Min mean free-space fraction of a cluster to be dynamic in the frame (0 = off).
     double min_obj_vis_max_range;         ///< min_obj_vis applies only within this range [m].
     double view_change_k;                 ///< Dead-zone term for viewpoint change: k * voxel * min(1, baseline / range).
@@ -106,6 +118,14 @@ public:
     int    fut_age_step;
     double fut_ratio;                     ///< Box becomes dynamic when this fraction of its points is seen free later.
     double fut_max_range;
+    int    track_fill_mode;               ///< Delayed decision, per track (needs fut_delay > 0): a tracked cluster left static at t becomes
+                                          ///< dynamic if its track is dynamic 1 = both in the track_fill_back scans before and in the
+                                          ///< fut_delay scans after (gap), 2 = in the scans after (before the confirmation), 3 = before or
+                                          ///< after (also a track that stopped). 0 = off.
+    int    track_fill_back;               ///< Scans before t looked at by track_fill_mode 1 / 3.
+    int    track_fill_min;                ///< Scans with the track dynamic needed on each side the mode looks at (default 1).
+    double track_fill_margin;             ///< >= 0: only the box points inside the track's dynamic boxes of those scans (world frame,
+                                          ///< grown by this margin [m]) become dynamic; < 0: the whole box (default).
     double large_box_len;                 ///< Clusters longer than this [m] need large_box_ratio / large_box_vis to be dynamic.
     double large_box_ratio;
     double large_box_vis;
@@ -423,8 +443,14 @@ private:
         PreprocessedFrame::Ptr static_frame, dynamic_frame;
         double stamp; Eigen::Isometry3d pose;
         std::vector<std::vector<Eigen::Vector3d>> boxes;   ///< Candidate objects: non-ground points, sensor frame.
+        std::vector<int>  box_track;                        ///< Track id of each box (-1 = untracked).
+        std::vector<char> box_vis;                          ///< Box within fut_max_range: look-ahead free-space test applies.
+        int frame = 0;                                      ///< delay_frame_ of the scan.
     };
     std::deque<Pending> pending_;
+    int delay_frame_ = 0;                                                   ///< Scans seen by the delayed decision.
+    struct TrackDyn { int frame; Eigen::Vector3d center, half; };          ///< A scan where the track was dynamic, box in the world frame.
+    std::unordered_map<int, std::vector<TrackDyn>> track_dyn_frames_;       ///< Per track, in scan order.
     void collect_delay_candidates(const gtsam_points::DynamicVoxelMapCPU& voxelmap, const std::vector<BoundingBox>& cluster_bboxes, Pending& p) const;
     void finalize_delayed(DynamicRejectionResult& result);
     struct IcpEntry { int frame; double stamp; std::vector<Eigen::Vector3d> pts; };
