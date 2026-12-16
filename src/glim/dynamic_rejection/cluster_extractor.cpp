@@ -90,6 +90,7 @@ DynamicClusterExtractorParams::DynamicClusterExtractorParams() {
     cluster_max_height            = config.param<double>("dynamic_cluster_extractor", "cluster_max_height",            4.0);
     cluster_ground_cell           = config.param<double>("dynamic_cluster_extractor", "cluster_ground_cell",           2.0);
     eps_range_k                   = config.param<double>("dynamic_cluster_extractor", "eps_range_k",                   0.0);
+    thin_box_ring_gap             = config.param<double>("dynamic_cluster_extractor", "thin_box_ring_gap",             0.0);
     eps_range_vertical            = config.param<bool>  ("dynamic_cluster_extractor", "eps_range_vertical",            true);
     frag_merge_gap                = config.param<double>("dynamic_cluster_extractor", "frag_merge_gap",                0.5);
     frag_merge_gap_k              = config.param<double>("dynamic_cluster_extractor", "frag_merge_gap_k",              0.02);
@@ -516,7 +517,10 @@ bool DynamicClusterExtractor::createAABB(
     const double max_dim = size.maxCoeff();
     const double volume  = size.x() * size.y() * size.z();
 
-    if (params_.bbox_min_extent > 0.0 && min_dim < params_.bbox_min_extent) return false;
+    // Sparse rings: far enough that an object is seen by one or two rings, a box may be thin in z (not in xy).
+    const bool thin_ok = params_.thin_box_ring_gap > 0.0 && params_.eps_range_k * center.head<2>().norm() >= params_.thin_box_ring_gap &&
+                         std::min(size.x(), size.y()) >= params_.bbox_min_extent;
+    if (params_.bbox_min_extent > 0.0 && min_dim < params_.bbox_min_extent && !thin_ok) return false;
     if (params_.bbox_max_extent < 1e8 && max_dim > params_.bbox_max_extent) return false;
     if (params_.bbox_min_volume > 0.0 && volume < params_.bbox_min_volume)  return false;
     if (params_.bbox_max_volume < 1e8 && volume > params_.bbox_max_volume)  return false;

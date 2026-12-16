@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <deque>
 #include <condition_variable>
 #include <mutex>
 #include <functional>
@@ -73,6 +74,13 @@ public:
     /// Drain and return all processed dynamic-only frames.
     std::vector<glim::PreprocessedFrame::Ptr> get_dynamic_results();
 
+    /// fut_map_delayed: the delayed (refined) static frames, for the mapping; the odometry got the immediate ones.
+    /// A frame whose labels did not change is the same object that went to the odometry.
+    std::vector<glim::PreprocessedFrame::Ptr> get_delayed_map_results();
+
+    /// True when get_delayed_map_results() delivers frames (fut_delay > 0, fut_map_delayed, not fut_output_delayed).
+    bool delayed_map_enabled() const;
+
     /// Drain and return WallFilterResults (one per processed frame).
     /// Each result carries the voxelmap with is_wall flags set and the list
     /// of detected wall planes — useful for publishing wall point clouds.
@@ -104,6 +112,8 @@ private:
     ConcurrentVector<glim::PreprocessedFrame::Ptr> input_frame_queue;
     ConcurrentVector<glim::PreprocessedFrame::Ptr> output_frame_queue;
     ConcurrentVector<glim::PreprocessedFrame::Ptr> dynamic_frame_queue;
+    ConcurrentVector<glim::PreprocessedFrame::Ptr> delayed_map_queue;
+    std::deque<glim::PreprocessedFrame::Ptr>      recent_frames_;   ///< Last fut_delay + 1 odometry frames (rejection thread only).
     ConcurrentVector<WallFilterResult>             wall_result_queue;
     ConcurrentVector<std::vector<BoundingBox>>              cluster_bbox_queue_;
     ConcurrentVector<std::deque<std::vector<BoundingBox>>> cluster_history_queue_;
