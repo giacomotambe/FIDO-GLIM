@@ -1,0 +1,7 @@
+<map id="glim::SubMappingBase" name="glim::SubMappingBase">
+<area shape="rect" id="Node000001" title="Sub mapping base class." alt="" coords="89,5,260,33"/>
+<area shape="rect" id="Node000002" href="$classglim_1_1SubMapping.html" title="Sub mapping." alt="" coords="5,81,144,109"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="147,42,94,83,91,78,142,43"/>
+<area shape="rect" id="Node000003" href="$classglim_1_1SubMappingPassthrough.html" title="Sub mapping based on voxel&#45;based simple frame merging. No optimization, no re&#45;deskewing." alt="" coords="167,81,384,109"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="206,40,261,81,255,81,204,45"/>
+</map>

@@ -1,0 +1,23 @@
+<map id="glim::OdometryEstimationCallbacks" name="glim::OdometryEstimationCallbacks">
+<area shape="rect" id="Node000001" title="Odometry estimation&#45;related callbacks." alt="" coords="603,468,796,513"/>
+<area shape="rect" id="Node000002" href="$classCallbackSlot.html" title=" " alt="" coords="88,5,280,101"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="295,40,366,41,441,52,479,62,515,76,549,94,580,117,617,156,645,202,666,252,681,303,697,398,701,469,696,467,692,399,676,304,661,254,640,204,613,159,577,120,546,98,513,81,477,67,440,57,366,47,297,45"/>
+<area shape="rect" id="Node000003" href="$classCallbackSlot.html" title=" " alt="" coords="87,125,281,187"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="295,143,365,144,440,153,514,175,548,191,580,212,609,240,634,272,653,308,668,344,689,414,698,469,693,467,683,415,663,346,648,310,629,275,605,243,577,217,546,196,512,180,439,158,365,149,298,147"/>
+<area shape="rect" id="Node000004" href="$classCallbackSlot.html" title=" " alt="" coords="96,210,272,272"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="286,246,357,256,432,274,509,300,580,338,616,367,647,402,689,468,684,468,642,405,612,371,577,342,507,305,431,279,356,261,289,251"/>
+<area shape="rect" id="Node000005" href="$classCallbackSlot.html" title=" " alt="" coords="84,296,284,375"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="299,350,435,378,509,397,580,421,625,442,666,467,661,468,622,447,578,426,507,402,434,383,300,355"/>
+<area shape="rect" id="Node000006" href="$classCallbackSlot.html" title=" " alt="" coords="84,399,284,478"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="298,443,579,469,605,474,600,476,578,474,300,449"/>
+<area shape="rect" id="Node000007" href="$classCallbackSlot.html" title=" " alt="" coords="82,502,286,580"/>
+<area shape="poly" id="edge6_Node000001_Node000007" title=" " alt="" coords="301,527,604,498,600,502,302,532"/>
+<area shape="rect" id="Node000008" href="$classCallbackSlot.html" title=" " alt="" coords="70,604,298,683"/>
+<area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="312,619,442,589,578,548,660,512,656,515,580,553,443,594,314,624"/>
+<area shape="rect" id="Node000009" href="$classCallbackSlot.html" title=" " alt="" coords="5,708,363,820"/>
+<area shape="poly" id="edge8_Node000001_Node000009" title=" " alt="" coords="377,722,480,686,530,662,577,633,611,605,641,572,683,515,687,511,645,576,615,609,580,638,533,666,482,690,379,727"/>
+<area shape="rect" id="Node000010" href="$classCallbackSlot.html" title=" " alt="" coords="61,844,307,923"/>
+<area shape="poly" id="edge9_Node000001_Node000010" title=" " alt="" coords="321,872,386,860,454,840,519,811,549,792,577,771,604,741,627,708,646,672,661,635,682,566,693,516,697,511,687,567,667,637,651,675,632,711,609,745,580,774,552,796,522,815,456,845,388,865,323,877"/>
+<area shape="rect" id="Node000011" href="$classCallbackSlot.html" title=" " alt="" coords="111,947,257,992"/>
+<area shape="poly" id="edge10_Node000001_Node000011" title=" " alt="" coords="272,974,345,972,427,961,467,950,507,935,544,915,577,890,614,847,643,797,664,744,679,689,688,635,694,587,697,515,700,511,699,587,694,636,684,690,669,745,648,800,619,850,580,893,547,919,509,939,469,955,428,966,346,977,272,979"/>
+</map>

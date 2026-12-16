@@ -1,0 +1,13 @@
+<map id="glim::ExtensionModule" name="glim::ExtensionModule">
+<area shape="rect" id="Node000001" title="Extension module to be dynamically loaded via dynamic linking." alt="" coords="5,84,176,112"/>
+<area shape="rect" id="Node000002" href="$classglim_1_1ExtensionModuleROS.html" title="Extension module with ROS1 topic subscription." alt="" coords="228,5,425,33"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="138,75,223,43,268,32,263,35,225,48,140,80"/>
+<area shape="rect" id="Node000003" href="$classglim_1_1ExtensionModuleROS2.html" title=" " alt="" coords="224,57,429,85"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="191,84,226,82,221,84,192,89"/>
+<area shape="rect" id="Node000004" href="$classglim_1_1InteractiveViewer.html" title=" " alt="" coords="240,109,413,137"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="191,106,242,113,237,114,191,111"/>
+<area shape="rect" id="Node000006" href="$classglim_1_1StandardViewer.html" title=" " alt="" coords="246,161,407,189"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="141,115,224,146,268,161,263,161,223,151,140,121"/>
+<area shape="rect" id="Node000005" href="$classglim_1_1OfflineViewer.html" title=" " alt="" coords="477,109,623,137"/>
+<area shape="poly" id="edge4_Node000004_Node000005" title=" " alt="" coords="428,121,479,123,474,123,428,126"/>
+</map>

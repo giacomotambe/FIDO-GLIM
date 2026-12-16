@@ -1,0 +1,11 @@
+<map id="glim::OdometryEstimationBase" name="glim::OdometryEstimationBase">
+<area shape="rect" id="Node000001" title="Odometry estimation base class." alt="" coords="116,5,342,33"/>
+<area shape="rect" id="Node000002" href="$classglim_1_1OdometryEstimationCT.html" title="LiDAR&#45;only odometry estimation based on CT&#45;GICP scan&#45;to&#45;model matching." alt="" coords="5,81,216,109"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="193,43,133,83,130,78,197,40"/>
+<area shape="rect" id="Node000003" href="$classglim_1_1OdometryEstimationIMU.html" title="Base class for LiDAR&#45;IMU odometry estimation." alt="" coords="240,81,459,109"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="264,39,331,80,325,81,263,44"/>
+<area shape="rect" id="Node000004" href="$classglim_1_1OdometryEstimationCPU.html" title="CPU&#45;based semi&#45;tightly coupled LiDAR&#45;IMU odometry." alt="" coords="116,157,337,184"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="317,116,249,159,247,154,312,118"/>
+<area shape="rect" id="Node000005" href="$classglim_1_1OdometryEstimationGPU.html" title="GPU&#45;based tightly coupled LiDAR&#45;IMU odometry." alt="" coords="361,157,582,184"/>
+<area shape="poly" id="edge4_Node000003_Node000005" title=" " alt="" coords="385,114,453,157,447,156,383,120"/>
+</map>

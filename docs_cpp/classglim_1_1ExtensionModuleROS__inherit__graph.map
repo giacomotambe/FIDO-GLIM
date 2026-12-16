@@ -1,0 +1,5 @@
+<map id="glim::ExtensionModuleROS" name="glim::ExtensionModuleROS">
+<area shape="rect" id="Node000001" title="Extension module with ROS1 topic subscription." alt="" coords="5,81,203,109"/>
+<area shape="rect" id="Node000002" href="$classglim_1_1ExtensionModule.html" title="Extension module to be dynamically loaded via dynamic linking." alt="" coords="19,5,189,33"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="106,47,106,82,102,79,102,51"/>
+</map>

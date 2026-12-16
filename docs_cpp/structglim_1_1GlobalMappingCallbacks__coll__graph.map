@@ -1,0 +1,17 @@
+<map id="glim::GlobalMappingCallbacks" name="glim::GlobalMappingCallbacks">
+<area shape="rect" id="Node000001" title="Global mapping&#45;related callbacks." alt="" coords="499,330,718,358"/>
+<area shape="rect" id="Node000002" href="$classCallbackSlot.html" title=" " alt="" coords="36,5,228,101"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="242,63,301,74,361,91,421,116,476,148,501,169,523,192,560,244,587,292,604,330,599,329,582,295,556,246,519,196,497,173,473,153,419,121,359,96,299,79,244,67"/>
+<area shape="rect" id="Node000003" href="$classCallbackSlot.html" title=" " alt="" coords="42,125,222,187"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="237,168,355,195,417,215,476,240,511,260,544,284,595,329,590,329,541,288,509,265,473,245,415,220,353,200,238,174"/>
+<area shape="rect" id="Node000004" href="$classCallbackSlot.html" title=" " alt="" coords="28,210,236,272"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="251,263,475,311,548,329,543,330,474,316,251,268"/>
+<area shape="rect" id="Node000005" href="$classCallbackSlot.html" title=" " alt="" coords="5,296,259,392"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="274,341,500,342,496,346,275,346"/>
+<area shape="rect" id="Node000006" href="$classCallbackSlot.html" title=" " alt="" coords="27,415,237,494"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="252,438,361,420,474,394,528,376,579,357,574,359,530,381,475,399,362,425,254,443"/>
+<area shape="rect" id="Node000007" href="$classCallbackSlot.html" title=" " alt="" coords="49,518,215,546"/>
+<area shape="poly" id="edge6_Node000001_Node000007" title=" " alt="" coords="230,534,288,531,351,524,414,509,473,485,515,456,550,421,578,385,597,360,601,357,582,388,554,424,518,460,476,490,416,514,352,529,289,537,231,539"/>
+<area shape="rect" id="Node000008" href="$classCallbackSlot.html" title=" " alt="" coords="59,588,205,633"/>
+<area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="220,624,281,628,347,626,413,612,444,601,473,585,503,561,528,533,549,501,566,467,590,404,602,360,606,356,595,405,571,469,553,503,532,536,506,565,476,589,446,606,414,618,347,631,281,633,220,629"/>
+</map>
